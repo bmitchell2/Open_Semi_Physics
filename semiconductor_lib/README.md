@@ -188,6 +188,14 @@ pip install -e .
   figures under Notion's inline-attachment size limit.
 - `semiconductor_lib/circuits.py` — reusable schemdraw building blocks
   (circuit schematics and block/flow diagrams in one tool).
+- `semiconductor_lib/sem_profile.py` — SEM profile metrology of resist and
+  etched lines: footprint offset and bottom CD from sidewall angle, projected
+  sidewall width versus beam tilt (visibility threshold phi > alpha - 90 deg
+  for re-entrant walls), dual-tilt reconstruction of height and sidewall
+  angle, Kanaya-Okayama electron range (checked against ~1.5 um in Si at
+  10 keV) and its inverse for resist, and base-stress amplification
+  (W_top/W_bottom)^2 for undercut lines. Tests: `tests/test_sem_profile.py`;
+  figures: `examples/sem_profile_figures.py`.
 - `tests/test_electrostatics.py` — physics validation: every claim in
   `electrostatics.py` and `lifetime.py` docstrings is checked here. Run
   once, trusted thereafter — don't re-derive these checks by hand in a
