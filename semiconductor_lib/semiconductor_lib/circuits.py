@@ -101,3 +101,40 @@ def inverting_charge_pump(filename):
         d.add(elm.Capacitor().down().at(out.center).label("$C_{out}$", loc="bottom"))
         d.add(elm.Ground())
     return d
+
+
+def current_mirror(filename, ref_label="$I_{REF}$", out_label="$I_{OUT}$",
+                   m1_label="M1\n(diode-connected)", m2_label="M2\n(copy)"):
+    """Simple NMOS current mirror: reference current source from VDD into
+    diode-connected M1 (gate tied to drain); M2 shares the gate node and
+    delivers the copied current into an external load. Gates face each
+    other; both sources grounded. Visually verified 2026-12-04."""
+    with schemdraw.Drawing(file=filename, show=False) as d:
+        d.config(unit=2.5, fontsize=13)
+        M1 = d.add(elm.NFet(bulk=False).at((0, 0)))                 # gate points right
+        M2 = d.add(elm.NFet(bulk=False).reverse().at((5, 0)))       # gate points left
+        d += elm.Ground().at(M1.source)
+        d += elm.Ground().at(M2.source)
+        d += elm.Label().at((M1.source[0] - 0.4, M1.gate[1])).label(m1_label, loc='left', halign='right')
+        d += elm.Label().at((M2.source[0] + 0.4, M2.gate[1])).label(m2_label, loc='right', halign='left')
+        # shared gate node
+        xm = 2.5
+        d += elm.Line().at(M1.gate).to((xm, M1.gate[1]))
+        d += elm.Line().at((xm, M2.gate[1])).to(M2.gate)
+        d += elm.Dot().at((xm, M1.gate[1])).label('$V_{GS}$', loc='bottom')
+        # diode connection: M1 drain -> node -> gate line
+        node = (0, 1.0)
+        d += elm.Line().at(M1.drain).to(node)
+        d += elm.Dot().at(node)
+        d += elm.Line().at(node).to((xm, node[1]))
+        d += elm.Line().at((xm, node[1])).to((xm, M1.gate[1]))
+        # reference current source from VDD
+        d += elm.SourceI().at((0, 3.6)).down().to(node)
+        d += elm.Label().at((-0.6, 2.3)).label(ref_label, halign='right')
+        d += elm.Vdd().at((0, 3.6)).label('$V_{DD}$')
+        # output: copied current flows from the load into M2's drain
+        d += elm.Line().at(M2.drain).up().length(1.0)
+        d += elm.Arrow().at((5, 3.0)).down().to((5, 1.0))
+        d += elm.Label().at((5.5, 2.0)).label(out_label, halign='left')
+        d += elm.Label().at((5, 3.35)).label('to load')
+    return d
