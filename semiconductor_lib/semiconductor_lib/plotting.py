@@ -48,6 +48,11 @@ def minify_svg(path_in, path_out):
     # (whatever the primary font is), e.g. "'Inter', 'DejaVu Sans', ..."
     s = re.sub(r"font-family: ('[^']+')(, '[^']+')+(, sans-serif)?",
                r"font-family: \1, sans-serif", s)
+    # same, attribute form with a non-DejaVu primary (scour output, Inter)
+    s = re.sub(r'font-family="(\'[^\']+\')(, \'[^\']+\')+(, sans-serif)?"',
+               r'font-family="\1, sans-serif"', s)
+    # drop matplotlib's no-op rotate(-0 ...) transforms on text
+    s = re.sub(r' transform="rotate\(-0 [-\d.]+ [-\d.]+\)"', '', s)
     s = re.sub(r'<\?xml[^>]*\?>', '', s)
     s = re.sub(r'<!DOCTYPE[^>]*>\s*', '', s)
     # 3 decimals: scour writes relative path coordinates, so rounding errors
