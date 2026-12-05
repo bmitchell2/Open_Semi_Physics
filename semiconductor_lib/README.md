@@ -196,6 +196,18 @@ pip install -e .
   10 keV) and its inverse for resist, and base-stress amplification
   (W_top/W_bottom)^2 for undercut lines. Tests: `tests/test_sem_profile.py`;
   figures: `examples/sem_profile_figures.py`.
+- `semiconductor_lib/kp_strain.py` — k-space band models of strained
+  silicon: stress-to-strain (compliances), 4x4 Luttinger-Kohn + Bir-Pikus
+  hole bands (gamma = 4.285/0.339/1.446, b = -2.10, d = -4.85 eV) with
+  directional masses and constant-energy contours, Delta-valley shifts
+  (Xi_u = 9.3 eV) with the two-band shear model for transverse mass
+  (Ungersboeck/Sverdlov, D = 14 eV, Delta_BC = 0.53 eV), and inversion-layer
+  valley quantization by surface orientation (triangular well, Boltzmann).
+  Tests: `tests/test_kp_strain.py` (Luttinger analytic masses, Si/Si0.8Ge0.2
+  splitting ~124 meV, [110] Gamma splitting linear at ~37 meV/GPa, Sverdlov
+  shear-mass formula, Stern-Howard m_z = 0.916/0.315/0.258). Figures:
+  `examples/kp_strain_figures.py`. The two-band shear mass change (~-12 %/GPa)
+  is about 1.5x the full-band EPM fit (~-8 %/GPa); treat it as the trend.
 - `tests/test_electrostatics.py` — physics validation: every claim in
   `electrostatics.py` and `lifetime.py` docstrings is checked here. Run
   once, trusted thereafter — don't re-derive these checks by hand in a
