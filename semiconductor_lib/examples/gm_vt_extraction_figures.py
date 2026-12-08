@@ -1,6 +1,6 @@
 """
 Figures for Semiconductor Notes pages "MOSFET Transconductance (g_m)" and
-"Threshold-Voltage Extraction Methods".
+"Threshold-Voltage Extraction".
 
   gm_regimes.svg        (a) linear-region g_m vs V_GS at V_DS = 50 mV: ideal
                         charge sheet, + mobility degradation, + series
@@ -15,7 +15,7 @@ L = 1 um, theta = 0.5 /V, R_s = 25 ohm per side (250 ohm*um).
 
 Verified results: g_m,max = 0.230 mS at V_GS = 0.39 V with theta only, 0.211 mS
 at 0.34 V with R_s added; g_m(1.5 V)/g_m,max = 0.55 and 0.39. Saturation
-g_m/I_D = 35 /V (1/(m kT/q), m = 1.13) in weak inversion, 14.9 /V at V_T,
+g_m/I_D = 35 /V (1/(m kT/q), m = 1.10) in weak inversion, 14.9 /V at V_T,
 6.3 /V at V_ov = 0.2 V, 3.1 /V at 0.5 V. Square-law V_T = 0.232 V; max-g_m
 V_T = 0.245 (ideal), 0.139 (theta), 0.130 / 0.124 / 0.116 V (R_s = 250 /
 500 / 1000 ohm*um); constant-current V_T (0.1 uA * W/L) = 0.094 V in all cases.
@@ -88,9 +88,9 @@ save(fig, "gm_regimes.svg")
 VGf = np.linspace(-0.2, 1.5, 341)
 I = id_linear_nonideal(VGf, 0.05, NA, Cox, mu0, W, L, V_FB=VFB, theta=th, R_s=Rs)
 g = gm_numeric(VGf, I)
-vte, vpk, gpk = vt_max_gm(VGf, I, 0.05)
+vte, gpk, vpk = vt_max_gm(VGf, I, 0.05)
 ipk = np.interp(vpk, VGf, I)
-vcc = vt_constant_current(VGf, I, W, L, 1e-7)
+vcc = vt_constant_current(VGf, I, 1e-7 * W / L)
 fig, ax = plt.subplots(1, 2, figsize=(7.4, 3.0))
 a = ax[0]
 a.plot(VGf, I * 1e6, color=COLORS["blue"], lw=1.5, label="I$_D$")
@@ -129,4 +129,4 @@ print(f"VT square-law (phi0 = 2phiF+6phit) = {VT:.3f} V; max-gm VT = {vte:.3f} V
 for t, r in [(0, 0), (th, 0), (th, Rs), (th, 2 * Rs), (th, 4 * Rs)]:
     Ix = id_linear_nonideal(VGf, 0.05, NA, Cox, mu0, W, L, V_FB=VFB, theta=t, R_s=r)
     print(f"theta={t}, Rs={r*W*1e4:.0f} ohm*um: VT,gm={vt_max_gm(VGf, Ix, 0.05)[0]:.3f}, "
-          f"VT,cc={vt_constant_current(VGf, Ix, W, L):.4f}")
+          f"VT,cc={vt_constant_current(VGf, Ix, 1e-7 * W / L):.4f}")
