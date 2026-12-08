@@ -181,6 +181,18 @@ pip install -e .
   distortion. Tested in `tests/test_geometry_cv.py` (low-frequency limit
   C_ox W L in series with R_ch/12 or R_ch/3; synthetic-component recovery).
   Figures: `examples/geometry_cv_figures.py`.
+- `semiconductor_lib/spice_cv.py` — MOS-capacitor C-V from a BSIM4 card in
+  ngspice (S/D/B tied, optional DC bias on the tied node, Cgg from the AC
+  admittance in one batch run) and a transition-voltage helper. Verified:
+  a tied-node bias translates the curve exactly (no body effect); NOFF = 10
+  moves the 95%-of-plateau point from 0.50 to 1.17 V, MOIN = 5 to 0.67 V,
+  plateau unchanged. Figures: `examples/cv_shift_vs_stretch_figures.py`.
+- `semiconductor_lib/mos_zero_bias.py` — zero-gate-bias operating point of an
+  n+ poly / SiO2 / p-Si stack (psi_s, V_ox, W/W_dmax, decades below V_T) and
+  the body bias needed for a given V_T shift. Verified: 1e17 / 5 nm gives
+  psi_s = 0.75 V (weak inversion, 90% of 2 phi_F); 1e18 / 2 nm gives 79%,
+  1.4 MV/cm and about 3.4 decades below V_T; a 3.5 V shift needs ~62 V of
+  V_SB at gamma = 0.5.
 - `semiconductor_lib/reliability.py` — percolation breakdown concept model,
   Weibull extrinsic/intrinsic population separation (TDDB, RVS).
 - `semiconductor_lib/plotting.py` — shared matplotlib style preset and the
@@ -252,7 +264,8 @@ pip install -e ".[test]"
 pytest tests/ -v
 ```
 
-All 345 tests currently pass (as of 2026-11-01, including 7 in
+All 471 tests currently pass (as of 2026-12-08, including 6 in
+`test_cv_shift_zero_bias.py` (ngspice tests skip if ngspice is absent), 7 in
 `test_implant_profiles.py`, 9 in
 `test_geometry_cv.py`, 11 in
 `test_laser_stitching.py`, 10 in
