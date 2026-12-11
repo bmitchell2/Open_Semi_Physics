@@ -127,3 +127,93 @@ def simulate_sweep(thetas, theta0=0.0, sigma_rel=0.0025, drift_total=0.0,
     drift = drift_total * order / max(n - 1, 1)
     clean = vcurve_gaussian(thetas, theta0, **shape)
     return clean * (1.0 + drift) * (1.0 + sigma_rel * rng.standard_normal(n))
+
+
+# ---------------------------------------------------------------------------
+# Flank-pair monitor design (added 2026-12): large-offset response, mean-depth
+# guard chart, reference-wafer noise budget, balanced run order and
+# per-wafer miscut correction.
+# ---------------------------------------------------------------------------
+
+def pair_response(theta0, theta_s=0.5, D=0.06, w=0.5):
+    """Exact (Gaussian-dip) response of a +/-theta_s flank pair to a true
+    channel offset theta0 (degrees), with Rs normalized to the random value.
+
+    Returns (inferred_offset, mean_depth_fraction):
+      inferred_offset - what ``shoulder_pair_offset`` reports when S is the
+          slope at theta_s. Linear for small theta0, saturates near
+          theta0 ~ w, then folds back to zero once both wafers are off the
+          channel (a large error can read as in control).
+      mean_depth_fraction - average dip depth of the two wafers as a
+          fraction of the full dip D. exp(-1/2) = 0.607 at theta0 = 0 when
+          theta_s = w; falls to 0 off-channel. Basis of the guard chart.
+    The difference is odd in theta0, so the linearization error is
+    third order: relative error ~ -theta0^2 / (3 w^2) at theta_s = w.
+    """
+    th = np.asarray(theta0, float)
+    rm = vcurve_gaussian(-theta_s, th, 1.0, D, w)
+    rp = vcurve_gaussian(+theta_s, th, 1.0, D, w)
+    S = np.abs(vcurve_slope(theta_s, 0.0, 1.0, D, w))
+    inferred = (rm - rp) / (2.0 * S)
+    depth = (1.0 - 0.5 * (rm + rp)) / D
+    return inferred, depth
+
+
+def orthogonal_depth_factor(m_perp, w=0.5):
+    """Fractional loss of dip depth (and flank slope) when the beam is off
+    the channel by m_perp in the plane the pair does not scan (orthogonal
+    tool angle error or orthogonal miscut component). For a circular
+    Gaussian dip the factor is exp(-m_perp^2 / (2 w^2))."""
+    m = np.asarray(m_perp, float)
+    return np.exp(-m * m / (2.0 * w * w))
+
+
+def pair_offset_corrected(Rs_minus, Rs_plus, S, r_minus=0.0, r_plus=0.0):
+    """Flank-pair offset when each wafer's actual tilt relative to its own
+    crystal axis differs from the intended -/+theta_s by r_minus / r_plus
+    (degrees). With fixed +/-theta_s recipes and per-wafer XRD data,
+    r = -m_par (the in-plane miscut projection, sign per tool convention);
+    with miscut-compensated recipes, r is the tilt rounding residual.
+        theta0 = (Rs(-) - Rs(+)) / (2 S) + (r_minus + r_plus) / 2
+    """
+    return shoulder_pair_offset(Rs_minus, Rs_plus, S) + 0.5 * (
+        np.asarray(r_minus, float) + np.asarray(r_plus, float))
+
+
+def monitor_noise(sigma_rel=0.0025, S=None, n_pairs=1, with_reference=True,
+                  sigma_run=0.01, D=0.06, w=0.5, theta_s=None):
+    """Random-error budget of an n-pair flank monitor.
+
+    sigma_rel - wafer-to-wafer Rs repeatability within a run (fraction)
+    sigma_run - run-to-run Rs reproducibility common to a whole run
+                (dose, anneal, probe), removed by a same-run reference
+    Returns dict:
+      offset_sigma - 1 sigma of the averaged offset (deg). The reference
+          barely affects it: common run shifts cancel in the difference.
+      depth_sigma  - 1 sigma of the normalized mean depth (fraction of Rs)
+      depth_signal - expected mean depth at zero offset (fraction of Rs)
+    """
+    if S is None:
+        S = max_slope(1.0, D, w)
+    ts = w if theta_s is None else theta_s
+    off = shoulder_pair_sigma(sigma_rel, S, n_pairs)
+    pair_mean = sigma_rel / np.sqrt(2.0 * n_pairs)
+    common = sigma_rel if with_reference else sigma_run
+    depth_sigma = float(np.hypot(pair_mean, common))
+    signal = D * float(np.exp(-ts * ts / (2.0 * w * w)))
+    return dict(offset_sigma=float(off), depth_sigma=depth_sigma,
+                depth_signal=signal)
+
+
+def balanced_pair_order(n_pairs=4, reference=True):
+    """Run order for n flank pairs (+ an optional random-orientation
+    reference in the middle) such that a linear drift in run position
+    cancels in the average offset: pairs alternate (+,-) and (-,+).
+    Returns a list of (pair_index, sign) with sign in {+1, -1, 0 (ref)};
+    n_pairs must be even for exact cancellation."""
+    seq = []
+    for k in range(n_pairs):
+        seq += [(k, +1), (k, -1)] if k % 2 == 0 else [(k, -1), (k, +1)]
+    if reference:
+        seq.insert(len(seq) // 2, (None, 0))
+    return seq
