@@ -124,10 +124,11 @@ pip install -e .
   Pearson IV profiles (moments from `implant_bca`), three mobility fits
   (Masetti, NIST/ASTM F723, Arora), local dose sensitivity
   -dln(mu)/dln(dose) and the steepest-dose ridge. As-implanted, 100%
-  activation, no channeling. Tests: `tests/test_implant_mobility.py`
+  activation, no channeling. `rs_sensitivities` gives % Rs change per 1%
+  dose, energy or profile width. Tests: `tests/test_implant_mobility.py`
   (TRIM range at 100 keV, dose conservation, Gaussian collapse on dose/dRp,
   Monte Carlo profile agreement within 3%); figure script
-  `examples/implant_mobility_figures.py` (two PNG maps).
+  `examples/implant_mobility_figures.py` (four PNG maps).
 - `semiconductor_lib/high_field.py` — high-field transport: Canali bulk
   velocity-field curve (Jacoboni/Canali parameters), inversion-layer
   velocity saturation (V_Dsat, I_Dsat, L-independence limit), universal
@@ -273,7 +274,7 @@ pip install -e ".[test]"
 pytest tests/ -v
 ```
 
-All 486 tests currently pass (as of 2026-12-28, including 9 in
+All 487 tests currently pass (as of 2026-12-29, including 10 in
 `test_implant_mobility.py`, 6 in
 `test_cv_shift_zero_bias.py` (ngspice tests skip if ngspice is absent), 7 in
 `test_implant_profiles.py`, 9 in

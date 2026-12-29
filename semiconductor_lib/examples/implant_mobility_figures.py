@@ -1,10 +1,11 @@
 """Energy-dose maps of dose-averaged boron-implant hole mobility and its
-local sensitivities. Writes boron_mobility_map.png and
-boron_mobility_sensitivity.png to the current directory."""
+local sensitivities, plus the sheet-resistance versions. Writes
+boron_mobility_map.png, boron_mobility_sensitivity.png, boron_rs_map.png and
+boron_rs_sensitivity.png to the current directory."""
 import numpy as np, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, LogNorm
 from matplotlib.patches import Patch
 from semiconductor_lib import implant_mobility as im
 
@@ -35,8 +36,8 @@ plt.rcParams.update({"font.size": 13, "text.color": INK, "axes.labelcolor": MUT,
                      "xtick.color": MUT, "ytick.color": MUT, "axes.edgecolor": "#c3c2b7"})
 
 
-def panel(ax, Z, title, unit, levels, fmt="%g", band=None, lab_E=250):
-    q = ax.pcolormesh(E, D, Z, cmap=CM, shading="gouraud", rasterized=True)
+def panel(ax, Z, title, unit, levels, fmt="%g", band=None, lab_E=250, norm=None):
+    q = ax.pcolormesh(E, D, Z, cmap=CM, shading="gouraud", rasterized=True, norm=norm)
     c = ax.contour(E, D, Z, levels=levels, colors=INK, linewidths=.8, alpha=.65)
     # one label per contour branch, at a common energy (falls back leftward)
     pos = []
@@ -92,3 +93,19 @@ if __name__ == "__main__":
     lo, hi = ridge_band("pct"); la, ha = ridge_band("abs")
     for x in (10, 30, 100, 200, 500, 1000):
         j = np.argmin(abs(E - x)); print(x, "pct %.1e-%.1e  abs %.1e-%.1e" % (lo[j], hi[j], la[j], ha[j]))
+
+    S = im.rs_sensitivities(E, D)
+    Rs = 1 / (im.Q_E * D[:, None] * M)
+    f, a = plt.subplots(figsize=(8, 7), layout="constrained")
+    panel(a, Rs, "Sheet resistance", "ohm/sq (log scale)",
+          [200, 500, 1000, 2000, 5000, 10000], norm=LogNorm())
+    f.supxlabel(NOTE, fontsize=9.5, color=MUT); f.savefig("boron_rs_map.png", dpi=160)
+
+    f, a = plt.subplots(3, 1, figsize=(8, 19), layout="constrained")
+    panel(a[0], S["dose"], "Percent Rs drop per 1% more dose", "% per %",
+          [.70, .75, .80, .85, .90], fmt="%.2f")
+    panel(a[1], S["energy"], "Percent Rs drop per 1% more energy", "% per %",
+          [.05, .10, .15, .20, .25], fmt="%.2f", lab_E=60)
+    panel(a[2], S["width"], "Percent Rs drop per 1% wider profile (fixed dose)", "% per %",
+          [.10, .15, .20, .25, .30], fmt="%.2f", band=(lo, hi))
+    f.supxlabel(NOTE, fontsize=9.5, color=MUT); f.savefig("boron_rs_sensitivity.png", dpi=130)

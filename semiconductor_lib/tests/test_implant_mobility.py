@@ -64,3 +64,20 @@ def test_sensitivity_and_ridge():
     assert 0.50 < max(loss) < 0.58
     ridge = [im.steepest_dose([100.0], k)[0] for k in im.MOBILITY_MODELS]
     assert 2.0e13 < min(ridge) and max(ridge) < 4.2e13
+
+
+def test_rs_sensitivities_match_direct_differences():
+    E, D = np.logspace(1, 3, 81), np.logspace(12, 15, 121)
+    S = im.rs_sensitivities(E, D)
+    h = 0.01
+    for i, j in ((60, 40), (80, 20), (30, 60)):
+        e, d = E[j], D[i]
+        rs = lambda a, b: np.log(im.sheet_resistance(a, b))
+        dose = -(rs(e, d * (1 + h)) - rs(e, d * (1 - h))) / (2 * h)
+        en = -(rs(e * (1 + h), d) - rs(e * (1 - h), d)) / (2 * h)
+        assert S["dose"][i, j] == pytest.approx(dose, abs=0.004)
+        assert S["energy"][i, j] == pytest.approx(en, abs=0.004)
+        # stretch the profile about its peak at fixed dose
+        x, c = im.implant_profile(e, d)
+        ln = lambda k: -np.log(im._trapz(c * im.mobility_masetti(c / k), x))
+        assert S["width"][i, j] == pytest.approx(-(ln(1 + h) - ln(1 - h)) / (2 * h), abs=0.004)

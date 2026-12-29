@@ -130,3 +130,20 @@ def steepest_dose(E_keV, model="masetti", shape="pearson"):
     k = np.arange(S.shape[1])
     a, b, c = S[i - 1, k], S[i, k], S[i + 1, k]
     return 10 ** (l[i] + 0.5 * (a - c) / (a - 2 * b + c) * (l[1] - l[0]))
+
+
+def rs_sensitivities(E_keV, dose_cm2, model="masetti", shape="pearson"):
+    """Local log-sensitivities of ideal Rs = 1/(q Q mu), as positive
+    '% Rs drop per 1% increase' maps [dose, energy].
+
+    Returns dict with
+    dose   : 1 - m. More dose adds holes (1) but costs mobility (m).
+    energy : d ln(mu)/d ln(E). Dose is fixed, so only mobility moves.
+    width  : m. Stretching the profile at fixed dose dilutes it exactly as
+             lowering the dose does, since mu depends only on dose/width.
+    with m = dose_exponent.
+    """
+    M = mobility_map(E_keV, dose_cm2, model, shape)
+    m = dose_exponent(M, np.asarray(dose_cm2, float))
+    return {"dose": 1 - m, "width": m,
+            "energy": np.gradient(np.log(M), np.log(E_keV), axis=1)}
