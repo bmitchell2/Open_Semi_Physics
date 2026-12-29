@@ -87,8 +87,8 @@ if __name__ == "__main__":
           [25, 50, 75, 100, 125, 150], band=ridge_band("abs"))
     panel(a[1], dE, "Mobility slope with energy (gain)", "cm²/V·s per decade of energy, local slope",
           [10, 20, 30, 40, 60, 80, 100, 120], lab_E=80)
-    panel(a[2], expo, "Percent mobility lost per 1% more dose", "% per %",
-          [.10, .15, .20, .25, .30], fmt="%.2f", band=ridge_band("pct"))
+    panel(a[2], expo, "Percent mobility lost per 1% more dose", "Mobility drop (%), for a 1% increase",
+          [.10, .15, .20, .25, .30], fmt="%.2f%%", band=ridge_band("pct"))
     f.supxlabel(NOTE, fontsize=9.5, color=MUT); f.savefig("boron_mobility_sensitivity.png", dpi=130)
     lo, hi = ridge_band("pct"); la, ha = ridge_band("abs")
     for x in (10, 30, 100, 200, 500, 1000):
@@ -102,10 +102,10 @@ if __name__ == "__main__":
     f.supxlabel(NOTE, fontsize=9.5, color=MUT); f.savefig("boron_rs_map.png", dpi=160)
 
     f, a = plt.subplots(3, 1, figsize=(8, 19), layout="constrained")
-    panel(a[0], S["dose"], "Percent Rs drop per 1% more dose", "% per %",
-          [.70, .75, .80, .85, .90], fmt="%.2f")
-    panel(a[1], S["energy"], "Percent Rs drop per 1% more energy", "% per %",
-          [.05, .10, .15, .20, .25], fmt="%.2f", lab_E=60)
-    panel(a[2], S["width"], "Percent Rs drop per 1% wider profile (fixed dose)", "% per %",
-          [.10, .15, .20, .25, .30], fmt="%.2f", band=(lo, hi))
-    f.supxlabel(NOTE, fontsize=9.5, color=MUT); f.savefig("boron_rs_sensitivity.png", dpi=130)
+    panel(a[0], S["dose"], "Percent Rs drop per 1% more dose", "Rs drop (%), for a 1% increase",
+          [.70, .75, .80, .85, .90], fmt="%.2f%%")
+    panel(a[1], S["energy"], "Percent Rs drop per 1% more energy", "Rs drop (%), for a 1% increase",
+          [.05, .10, .15, .20, .25], fmt="%.2f%%", lab_E=60)
+    panel(a[2], S["width"], "Percent Rs drop per 1% wider profile (fixed dose)", "Rs drop (%), for a 1% increase",
+          [.10, .15, .20, .25, .30], fmt="%.2f%%", band=(lo, hi))
+    f.supxlabel(NOTE + "\n0.70% means Rs falls by seven tenths of one percent, e.g. 2750 to 2731 ohm/sq", fontsize=9.5, color=MUT); f.savefig("boron_rs_sensitivity.png", dpi=130)
