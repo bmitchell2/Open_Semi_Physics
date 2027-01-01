@@ -6,8 +6,10 @@ Physics checks these functions have been validated against (see
 tests/test_lifetime.py):
   - SRH doping-dependence log-log slope approaches -1 above N_ref
     (matches literature Si/Ge lifetime studies).
-  - Zerbst relaxation ODE recovers input tau_g and s0 to < 0.1% when
-    fit against its own simulated transient.
+  - Zerbst transient agrees with an independent calculation that tracks
+    inversion charge and solves the gate-voltage balance for W at every
+    step, and the extraction recovers tau_g and s0 from that independent
+    transient.
   - DLTS Arrhenius fit recovers input E_a and sigma to < 0.01% when
     fit against its own simulated transient.
 
@@ -30,14 +32,31 @@ def srh_lifetime(N, tau0=1e-3, N_ref=7e15):
 
 
 def zerbst_transient(t, N_A, Cox, W_eq, W_dd0, tau_g, s0):
-    """Simulate the Zerbst C-t relaxation after a deep-depletion pulse.
-    Returns C(t) (F/cm^2). Generation drives the excess depletion width
-    (W - W_eq) back to zero; net generation vanishes at equilibrium so the
-    transient asymptotes smoothly rather than overshooting."""
+    """Simulate the Zerbst C-t relaxation after a deep-depletion pulse, with
+    the gate voltage held fixed. Returns C(t) (F/cm^2).
+
+    Generation supplies inversion charge Q_n at the rate
+        dQ_n/dt = q n_i [(W - W_eq)/tau_g + s0].
+    The gate voltage V_G - V_FB = psi_s + (q N_A W + Q_n)/Cox, with
+    psi_s = q N_A W^2/(2 eps_si), does not change, so
+        dQ_n = -q N_A (1 + Cox W/eps_si) dW = -q N_A (Cox/C) dW
+    and therefore
+        dW/dt = -(n_i/N_A) (C/Cox) [(W - W_eq)/tau_g + s0].
+    The factor C/Cox matters: each electron added to the inversion layer
+    removes less than one acceptor ion from the depletion layer, because
+    part of the gate-voltage budget moves between silicon and oxide.
+
+    The s0 term is constant, as in the classic Zerbst model, so it does not
+    fade out near equilibrium; the model is stopped at W = W_eq. In a real
+    capacitor the inversion layer screens the surface and s0 falls, so the
+    last part of a transient should not be fitted."""
     from .constants import eps_si
 
     def dWdt(dW, _t):
-        return -(ni300 / N_A) * (dW / tau_g + s0) if dW > 0 else 0.0
+        dW = np.asarray(dW, dtype=float)
+        C_over_Cox = 1.0 / (1.0 + Cox * (np.maximum(dW, 0.0) + W_eq) / eps_si)
+        rate = -(ni300 / N_A) * C_over_Cox * (dW / tau_g + s0)
+        return np.where(dW > 0, rate, 0.0)
 
     dW0 = W_dd0 - W_eq
     dW_t = odeint(dWdt, dW0, t, hmax=max(t) / 500).flatten()
@@ -46,38 +65,37 @@ def zerbst_transient(t, N_A, Cox, W_eq, W_dd0, tau_g, s0):
     return 1.0 / (1.0 / Cox + W_t / eps_si)
 
 
-def zerbst_extract(t, C_t, N_A, Cox, W_eq=None):
-    """Fit a simulated (or measured) Zerbst C-t transient to recover
-    tau_g and s0. Uses the full quadratic governing relation, not the
-    small-signal linear approximation, since the linear read is only
-    an approximation to the true curve near equilibrium.
+def zerbst_extract(t, C_t, N_A, Cox, W_eq=None, window=(0.05, 0.95)):
+    """Extract tau_g and s0 from a C-t transient with the Zerbst relation
+        -d(Cox/C)^2/dt = 2 (n_i/N_A) [(x - x_eq)/tau_g + Cox s0/eps_si],
+    x = Cox/C - 1, which is a straight line in x. The (Cox/C) from
+    differentiating the square cancels the C/Cox in dW/dt (see
+    zerbst_transient), so no quadratic term is left.
 
-    x_eq (the equilibrium value of Cox/C - 1) is taken from the data's
-    own late-time asymptote, not recomputed from W_eq via a separate
-    formula path -- a real, previously-caught bug: an independently
-    computed x_eq differs from the data's true asymptote by enough
-    floating-point/ODE-settling mismatch to bias tau_g and s0 by tens
-    of percent, since the fit is a difference (x - x_eq) inside a term
-    divided by tau_g. W_eq is accepted for API compatibility but unused
-    when the data itself is available."""
+    The straight line is fitted where x lies inside `window`, given as
+    fractions of the way from x_eq up to the largest x. The two ends are
+    left out because the numerical derivative is poor there and, in real
+    data, s0 fades near equilibrium.
+
+    x_eq is taken from the data's own late-time asymptote, not recomputed
+    from W_eq: a small mismatch between the two shifts s0 directly. The
+    record must therefore extend until the capacitance has settled. W_eq is
+    accepted for API compatibility but unused.
+
+    Returns (tau_g, s0). s0 is the fitted intercept and can come out
+    slightly negative on noisy data."""
     from .constants import eps_si
 
     y_C = Cox / C_t
     x = y_C - 1.0
     x_eq = np.median(x[int(0.9 * len(t)):])
+    zerbst_y = -np.gradient(y_C ** 2, t)
 
-    dy2_dt = np.gradient(y_C ** 2, t)
-    zerbst_y = -dy2_dt
-
-    def model(x, tau_g, s0):
-        inner = (x - x_eq) / tau_g + Cox * s0 / eps_si
-        return np.where(x > x_eq, 2 * (1 + x) * (ni300 / N_A) * inner, 0.0)
-
-    n = len(t)
-    lo, hi = int(0.02 * n), int(0.95 * n)
-    popt, _ = curve_fit(model, x[lo:hi], zerbst_y[lo:hi],
-                         p0=[1e-3, 1.0], bounds=([1e-6, 1e-4], [1.0, 1e4]))
-    return popt  # (tau_g, s0)
+    frac = (x - x_eq) / (np.max(x) - x_eq)
+    sel = (frac > window[0]) & (frac < window[1])
+    slope, intercept = np.polyfit(x[sel] - x_eq, zerbst_y[sel], 1)
+    pref = 2.0 * ni300 / N_A
+    return np.array([pref / slope, intercept / pref * eps_si / Cox])
 
 
 def dlts_emission_rate(T, Ea, sigma, gamma=2.5e21):
