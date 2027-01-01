@@ -36,9 +36,24 @@ def rayleigh_resolution(k1, lam_nm, NA):
     return k1 * lam_nm / NA
 
 
-def depth_of_focus(k2, lam_nm, NA):
-    """Depth of focus DOF = k2 lambda / NA^2 (nm)."""
-    return k2 * lam_nm / NA ** 2
+def depth_of_focus(k2, lam_nm, NA, n_medium=1.0):
+    """Small-angle depth of focus DOF = k2 n lambda / NA^2 (nm).
+
+    lam_nm is the vacuum wavelength and n_medium the index of the medium
+    above the resist (1.0 dry, about 1.44 for water at 193 nm). k2 = 1 is
+    the quarter-wave criterion. At high NA use depth_of_focus_exact: the
+    small-angle form is optimistic there."""
+    return k2 * n_medium * lam_nm / NA ** 2
+
+
+def depth_of_focus_exact(lam_nm, NA, n_medium=1.0):
+    """Total depth of focus (nm) for a quarter-wave path difference between
+    the axial ray and the ray at the edge of the pupil, with no small-angle
+    approximation: lambda / [2 n (1 - cos theta)], sin theta = NA / n."""
+    if NA >= n_medium:
+        raise ValueError("NA must be smaller than the index of the medium")
+    cos_t = np.sqrt(1.0 - (NA / n_medium) ** 2)
+    return lam_nm / (2.0 * n_medium * (1.0 - cos_t))
 
 
 def min_half_pitch(lam_nm, NA):
