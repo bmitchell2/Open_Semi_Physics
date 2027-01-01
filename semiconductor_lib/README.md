@@ -172,6 +172,8 @@ pip install -e .
   knee-current method; results in the docstring).
 - `examples/high_field_litho_plasma_figures.py` — figures for the velocity
   saturation, mobility, lithography, EUV and plasma notes.
+- `examples/zerbst_figures.py` — transient and Zerbst plot for the Zerbst
+  note.
 - `semiconductor_lib/lifetime.py` — SRH generation lifetime vs. doping,
   Zerbst transient simulation/extraction, DLTS Arrhenius extraction.
 - `semiconductor_lib/geometry_cv.py` — geometry dependence of MOS C-V:
@@ -285,6 +287,12 @@ electrostatics tests are worth knowing about if they ever look like they've
   exactly `psi_s = 2*phi_F`, while the full numerical solve lets `psi_s`
   keep drifting slightly upward past threshold. That gap is real physics,
   not solver error — see the test's docstring.
+- **The Zerbst transient includes the factor C/Cox in dW/dt** that follows
+  from holding the gate voltage fixed. Versions before 2027-01-01 left it
+  out, in both the simulator and the fit, so the round-trip test passed
+  while lifetimes from real data would have come out too long by about
+  Cox/C. An independent charge-balance test now guards this, and the
+  Zerbst plot is a straight line.
 - **Zerbst extraction** derives its equilibrium reference (`x_eq`) from the
   simulated data's own late-time asymptote, not from an independently
   computed formula. Using the formula instead introduces a small
