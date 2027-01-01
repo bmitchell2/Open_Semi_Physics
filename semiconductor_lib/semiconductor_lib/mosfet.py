@@ -96,7 +96,12 @@ def depletion_two_layer(psi, N1, N2, x_s):
 
 def vt_two_layer(N1, N2, x_s, Cox, V_FB=0.0, V_SB=0.0, T=300.0):
     """Threshold voltage for a low-high (retrograde) two-layer profile.
-    Inversion defined by surface doping N1 (psi_s = 2 phi_F(N1) + V_SB)."""
+    Inversion defined by surface doping N1 (psi_s = 2 phi_F(N1) + V_SB).
+
+    Do not read the difference from vt_uniform at another doping as the shift
+    of a constant-current threshold: each criterion uses the band bending of
+    its own surface doping, and a lighter surface is called inverted at a
+    smaller bending. Compare at equal inversion charge for that."""
     pF = phi_F(N1, T)
     _, Qd = depletion_two_layer(2 * pF + V_SB, N1, N2, x_s)
     return V_FB + 2 * pF + Qd / Cox
