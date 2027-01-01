@@ -53,3 +53,43 @@ def test_natural_length():
     assert multigate.natural_length(5e-7, 1e-7, 2) < multigate.natural_length(10e-7, 1e-7, 2)
     assert np.isclose(multigate.min_gate_length(10e-7, 1e-7, 2),
                       5 * multigate.natural_length(10e-7, 1e-7, 2))
+
+
+def test_equivalent_gates_against_laplace():
+    """N = t P / A against a 2-D Laplace eigenvalue solution of the
+    cross-section (silicon in a 1 nm oxide shell, gate at zero potential)."""
+    import scipy.sparse as sp
+    import scipy.sparse.linalg as sla
+
+    def lam2d(t, w, trigate, tox=1.0, d=0.25):
+        bot = 0.0 if trigate else tox
+        nx, ny = int(round((t + 2 * tox) / d)), int(round((w + tox + bot) / d))
+        x, y = (np.arange(nx) + .5) * d - tox, (np.arange(ny) + .5) * d - bot
+        si = ((x > 0) & (x < t))[:, None] & ((y > 0) & (y < w))[None, :]
+        e = np.where(si, 11.7, 3.9)
+        idx = np.arange(nx * ny).reshape(nx, ny)
+        A = sp.lil_matrix((nx * ny, nx * ny))
+        for i in range(nx):
+            for j in range(ny):
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    a, b = i + di, j + dj
+                    if 0 <= a < nx and 0 <= b < ny:
+                        g = 2 * e[i, j] * e[a, b] / (e[i, j] + e[a, b])
+                        A[idx[i, j], idx[a, b]] -= g
+                    elif trigate and b < 0:
+                        g = 0.0                      # no gate under the fin
+                    else:
+                        g = 2 * e[i, j]
+                    A[idx[i, j], idx[i, j]] += g
+        k2 = sla.eigsh((A / d ** 2).tocsc(), k=1, M=sp.diags(e.ravel()).tocsc(),
+                       sigma=0, which="LM")[0][0]
+        return 1 / np.sqrt(k2)
+
+    eg = multigate.equivalent_gates
+    assert eg(5, 5) == 4 and eg(5, 5, "trigate") == 3 and eg(5, 1e9) < 2.001
+    lam = lambda t, N: multigate.natural_length(t * 1e-7, 1e-7, N) / 1e-7
+    sheet, fin = lam(5, eg(5, 30)), lam(6, eg(6, 50, "trigate"))
+    # the formula is 15-25 % short in absolute terms but ranks shapes correctly
+    n_sheet, n_fin = lam2d(5, 30, False), lam2d(6, 50, True)
+    assert 1.1 < n_sheet / sheet < 1.3 and 1.1 < n_fin / fin < 1.3
+    assert abs((sheet / fin) / (n_sheet / n_fin) - 1) < 0.03
