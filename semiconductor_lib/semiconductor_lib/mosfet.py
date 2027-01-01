@@ -16,7 +16,7 @@ Models
   approximation.
 - Channel-length modulation: 1-D depletion estimate and quasi-2-D
   (Ko/Hu, BSIM-style) estimate of the velocity-saturated region length.
-- RDF: 1-D charge-sheet sensitivity integral (Stolk et al., IEEE TED 45,
+- RDF: 1-D charge-sheet variance integral (Stolk et al., IEEE TED 45,
   1960, 1998). For uniform doping it reduces to
   sigma_VT = (q/Cox) * sqrt(N_A * W_dep / (3 * L * W)).
 
@@ -179,8 +179,9 @@ def clm_delta_L_quasi2d(V_DS, V_Dsat, tox, xj, E_sat=4e4):
 def sigma_vt_rdf(x, N, W_dep, Cox, L, W):
     """RDF threshold sigma (V) for a vertical profile N(x) (arrays, cm, cm^-3):
     sigma^2 = (q/Cox)^2 / (L W) * integral_0^Wdep N(x) (1 - x/Wdep)^2 dx.
-    The (1 - x/Wdep)^2 weight: a dopant at the surface shifts V_T fully, one at
-    the depletion edge not at all (1-D charge-sheet sensitivity). Optimistic
+    The V_T sensitivity to a dopant at depth x is linear, (1 - x/Wdep): full at
+    the surface, zero at the depletion edge (1-D charge-sheet picture). The
+    variance carries its square, which is the weight used here. Optimistic
     for deep heavy layers; atomistic simulation shows larger spreads."""
     x = np.asarray(x, float)
     N = np.asarray(N, float)
