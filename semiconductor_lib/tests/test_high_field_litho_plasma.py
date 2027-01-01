@@ -169,3 +169,22 @@ def test_mean_free_path_and_angle():
 def test_area_ratio():
     assert pl.area_ratio_voltage(1.0, 2.0, q=4) == pytest.approx(16.0)
     assert pl.area_ratio_voltage(1.0, 1.0) == pytest.approx(1.0)
+
+
+def test_depth_of_focus_includes_medium_index():
+    """Quarter-wave path difference found numerically for a defocused point,
+    compared with the closed forms, dry and in water."""
+    from scipy.optimize import brentq
+    from semiconductor_lib import lithography as li
+    for NA, n in ((0.3, 1.0), (0.93, 1.0), (0.3, 1.44), (0.93, 1.44), (1.35, 1.44)):
+        theta = np.arcsin(NA / n)
+        path = lambda d: n * d * (1 - np.cos(theta)) - 193.0 / 4
+        each_way = brentq(path, 0, 1e6)
+        assert abs(li.depth_of_focus_exact(193.0, NA, n) / (2 * each_way) - 1) < 1e-9
+    # small-angle form converges on the exact one at low NA, in both media
+    for n in (1.0, 1.44):
+        assert abs(li.depth_of_focus(1.0, 193.0, 0.1, n)
+                   / li.depth_of_focus_exact(193.0, 0.1, n) - 1) < 0.01
+    # at the same NA, water gives more focus depth than air
+    assert (li.depth_of_focus_exact(193.0, 0.93, 1.44)
+            > 1.8 * li.depth_of_focus_exact(193.0, 0.93))
